@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 
 namespace PortMonitor
 {
     internal static class PortWatch
     {
-        public static int Run(bool raw)
+        public static int Run(bool raw, bool save = false)
         {
             using var stop = new CancellationTokenSource();
             ConsoleCancelEventHandler cancel = (_, eventArgs) =>
@@ -18,8 +21,16 @@ namespace PortMonitor
             Console.CancelKeyPress += cancel;
             try
             {
+                string historyDirectory = save ? Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "PortMonitor", "History") : null;
                 return Run(() => WindowsUsb.Scan(includeDeviceNames: !raw, includeAllProtocolFlags: false),
-                    TimeSpan.FromSeconds(1), stop.Token, raw);
+                    TimeSpan.FromSeconds(1), stop.Token, raw, historyDirectory);
+            }
+            catch (Exception error) when (save && error is (IOException or UnauthorizedAccessException))
+            {
+                Console.Error.WriteLine($"Could not record USB history. {error.Message}");
+                return 1;
             }
             finally
             {
@@ -27,7 +38,8 @@ namespace PortMonitor
             }
         }
 
-        internal static int Run(Func<UsbSnapshot> scan, TimeSpan interval, CancellationToken stop, bool raw)
+        internal static int Run(Func<UsbSnapshot> scan, TimeSpan interval, CancellationToken stop, bool raw,
+            string historyDirectory = null)
         {
             UsbSnapshot initial = scan();
             var previous = ReadablePorts(initial);
@@ -43,6 +55,15 @@ namespace PortMonitor
             var labels = raw ? null : PortLabels.Load();
             foreach (UsbPort port in initial.Ports)
                 display.HubNumber(port.HubId);
+
+            using var historyFile = historyDirectory == null ? null : CreateHistoryFile(historyDirectory);
+            using var history = historyFile == null ? null :
+                new StreamWriter(historyFile, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)) { AutoFlush = true };
+            if (history != null)
+            {
+                history.WriteLine("Timestamp,Hub ID,Port,Socket label,Device name,Vendor ID,Product ID,Event");
+                Console.WriteLine($"Saving USB events to {historyFile.Name}");
+            }
 
             Console.WriteLine($"Watching {previous.Count} USB ports every {interval.TotalSeconds:g} s. Press Ctrl+C to stop.");
             while (!stop.WaitHandle.WaitOne(interval))
@@ -69,9 +90,25 @@ namespace PortMonitor
                         }
                         else
                         {
+                            string description = PortDisplay.DescribeChange(before, port);
                             Console.WriteLine($"{time:HH:mm:ss}  Hub {display.HubNumber(port.HubId)}, port {port.PortNumber}" +
-                                PortDisplay.LabelSuffix(labels, port) + "  " +
-                                PortDisplay.DescribeChange(before, port));
+                                PortDisplay.LabelSuffix(labels, port) + "  " + description);
+                            if (history != null)
+                            {
+                                // Disconnects still need the identity from the last connected reading.
+                                UsbPort device = port.ConnectionStatusCode == 1 ? port : before;
+                                history.WriteLine(string.Join(",", new[]
+                                {
+                                    time.ToString("O", CultureInfo.InvariantCulture),
+                                    port.HubId,
+                                    port.PortNumber.ToString(CultureInfo.InvariantCulture),
+                                    CsvText(labels.Find(port)),
+                                    CsvText(device.DeviceName),
+                                    device.VendorId,
+                                    device.ProductId,
+                                    CsvText(description)
+                                }));
+                            }
                         }
                     }
                 }
@@ -79,6 +116,24 @@ namespace PortMonitor
                 previous = current;
             }
             return 0;
+        }
+
+        private static FileStream CreateHistoryFile(string directory)
+        {
+            Directory.CreateDirectory(directory);
+            string timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+            string filename = $"usb-{timestamp}-{Guid.NewGuid():N}.csv";
+            return new FileStream(Path.Combine(directory, filename), FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+        }
+
+        private static string CsvText(string value)
+        {
+            value ??= "";
+            string trimmed = value.TrimStart();
+            // Keep user labels and Windows device names from becoming spreadsheet formulas.
+            if (trimmed.Length > 0 && "=+-@".Contains(trimmed[0]))
+                value = "'" + value;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
         private static Dictionary<(string HubId, int PortNumber), UsbPort> ReadablePorts(UsbSnapshot snapshot)

@@ -5,7 +5,7 @@ namespace PortMonitor
 {
     public static class Program
     {
-        private const string Usage = "Usage: PortMonitor [list [--raw | --json] | watch [--raw] | label]";
+        private const string Usage = "Usage: PortMonitor [list [--raw | --json] | watch [--raw | --save] | label | read-test [file]]";
 
         public static int Main(string[] args) =>
             args.Length == 0 ? RunMenu() : RunCommand(args);
@@ -21,6 +21,8 @@ namespace PortMonitor
                 Console.WriteLine("4. List USB ports (raw)");
                 Console.WriteLine("5. List USB ports (JSON)");
                 Console.WriteLine("6. Watch for USB changes (raw)");
+                Console.WriteLine("7. Test USB storage read speed");
+                Console.WriteLine("8. Watch and save USB events");
                 Console.WriteLine("0. Exit");
                 Console.Write("Choose an option: ");
 
@@ -36,12 +38,14 @@ namespace PortMonitor
                     "4" => new[] { "list", "--raw" },
                     "5" => new[] { "list", "--json" },
                     "6" => new[] { "watch", "--raw" },
+                    "7" => new[] { "read-test" },
+                    "8" => new[] { "watch", "--save" },
                     _ => null
                 };
 
                 Console.WriteLine();
                 if (command == null)
-                    Console.WriteLine("Enter a number from 0 to 6.");
+                    Console.WriteLine("Enter a number from 0 to 8.");
                 else
                     RunCommand(command);
                 Console.WriteLine();
@@ -56,12 +60,16 @@ namespace PortMonitor
                 return 0;
             }
 
+            if (args.Length <= 2 && args[0] == "read-test")
+                return UsbReadTest.Run(args.Length == 2 ? args[1] : null);
+
             bool list = args.Length > 0 && args[0] == "list";
             bool watch = args.Length > 0 && args[0] == "watch";
             bool label = args.Length == 1 && args[0] == "label";
             bool raw = args.Length == 2 && args[1] == "--raw";
             bool json = args.Length == 2 && list && args[1] == "--json";
-            if ((!watch && !list && !label) || (args.Length > 1 && !raw && !json))
+            bool save = args.Length == 2 && watch && args[1] == "--save";
+            if ((!watch && !list && !label) || (args.Length > 1 && !raw && !json && !save))
             {
                 Console.Error.WriteLine(Usage);
                 return 2;
@@ -77,7 +85,7 @@ namespace PortMonitor
             try
             {
                 if (watch)
-                    return PortWatch.Run(raw);
+                    return PortWatch.Run(raw, save);
                 if (label)
                     return PortLabels.Run();
 

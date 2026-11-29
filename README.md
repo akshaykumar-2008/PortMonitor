@@ -28,6 +28,12 @@ If Windows denies hub access, the CLI reports the error and shows connected devi
 
 To test with a single socket, start `watch` with a device connected. Wait for the startup message, unplug the device, wait a few seconds, and reconnect it to the same socket. Look for a change to Empty followed by a change back to Connected on the same hub and port. A phone may briefly show other USB states or change its product ID as you turn tethering back on.
 
+### Save a watch session
+
+Choose option `8` or run `& $app watch --save`. PortMonitor shows live changes and saves them to a new CSV in `%LOCALAPPDATA%\PortMonitor\History`. The startup message prints the full path. Press Ctrl+C to stop, then open the file in Excel.
+
+Each row includes the time with its time zone offset, hub ID, port number, socket label, device name and IDs when available, and a description of the change. The CSV records changes observed after the initial scan.
+
 ## Label a physical USB socket
 
 1. Run `& $app label` with your test device unplugged. Press Enter to capture the baseline.
@@ -38,6 +44,14 @@ Run `& $app list` to see labels on connected and empty ports. Start or restart `
 
 The label follows the Windows hub ID and logical port number across runs. If a socket uses separate logical ports for USB 2 and SuperSpeed, repeat the setup with a device for each speed and enter the same name. If the USB topology changes and Windows reports a different hub ID, label the socket again.
 
+## Test USB storage read speed
+
+Select `7` in the menu and paste the path of an existing large file on your USB drive, or run `& $app read-test 'E:\large-video.mp4'`. The app reads the file sequentially without modifying it and reports the bytes read, elapsed time, and average MB/s. Press Ctrl+C to cancel.
+
+Choose a large file for a more stable measurement. The test reads whatever file you select, so check that its path points to the USB drive. Windows may cache file data, particularly on repeat runs. The result is the speed the app observed while reading the file. See `list` for the USB link speed.
+
+During long reads, the progress line shows the percent read, average speed so far, and estimated time remaining. It updates about once a second while the drive is returning data. If a Windows read stalls, Ctrl+C takes effect when that read returns.
+
 ## Command reference
 
 | Command | Result |
@@ -46,7 +60,9 @@ The label follows the Windows hub ID and logical port number across runs. If a s
 | `& $app watch` | Print timestamped changes until Ctrl+C. |
 | `& $app list --raw` | Show individual logical ports, hub identifiers and device vendor/product IDs. |
 | `& $app watch --raw` | Show the previous and current readings for each observed change. |
+| `& $app watch --save` | Show changes live and save the session to a CSV. |
 | `& $app label` | Identify a logical port by plugging in a device and save a socket label. |
+| `& $app read-test [file]` | Measure sequential read speed. Prompts for a path if omitted. |
 | `& $app list --json` | Emit a machine-readable snapshot with port details, fallback devices and warnings. |
 | `& $app --help` | Print command syntax. |
 
