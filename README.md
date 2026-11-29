@@ -17,7 +17,7 @@ dotnet run -- list --json
 For a quick trial with PowerShell 7.6, you can compile and run the same source from this directory:
 
 ```powershell
-Add-Type -Path .\WindowsUsb.cs,.\UsbDeviceNames.cs,.\PortDisplay.cs,.\PortWatch.cs,.\Program.cs
+Add-Type -Path .\WindowsUsb.cs,.\UsbDeviceNames.cs,.\PortLabels.cs,.\PortDisplay.cs,.\PortWatch.cs,.\Program.cs
 [PortMonitor.Program]::Main([string[]]@('list'))
 ```
 
@@ -40,7 +40,15 @@ To test with a single socket, start `watch` with a device connected. Wait for th
 3. Move the same drive to another socket and check the change again.
 4. Repeat on a second Windows PC or through a hub. A hardware report should include Windows version, controller model, device type, and whether the observed changes matched the physical moves.
 
-The next feature is persistent physical socket labels. Storage throughput and recording follow once device-to-port mapping is verified.
+## Label a physical USB socket
+
+1. Run `dotnet run -- label` with your test device unplugged. Press Enter to capture the baseline.
+2. Plug the device directly into the socket you want to label. Wait for Windows to recognize it, then press Enter again.
+3. If exactly one previously empty logical port is now connected, type a name such as `Left USB-C` and press Enter. Leave it blank to cancel.
+
+Run `dotnet run -- list` to see labels on connected and empty ports. Start or restart `dotnet run -- watch` to use those labels in connection events. The app saves labels in `%LOCALAPPDATA%\PortMonitor\port-labels.json` per Windows user. Assign a new name to the same logical port to rename it.
+
+The label follows the Windows hub ID and logical port number across runs. If a socket uses separate logical ports for USB 2 and SuperSpeed, repeat the setup with a device for each speed and enter the same name. If the USB topology changes and Windows reports a different hub ID, label the socket again.
 
 ## Requirements and first build
 
@@ -62,6 +70,7 @@ Look for a 10.0.x entry in the SDK list. The project uses Windows system APIs an
 | `dotnet run -- watch` | Print timestamped changes until Ctrl+C. |
 | `dotnet run -- list --raw` | Show individual logical ports, hub identifiers and device vendor/product IDs. |
 | `dotnet run -- watch --raw` | Show the previous and current readings for each observed change. |
+| `dotnet run -- label` | Identify a logical port by plugging in a device and save a socket label. |
 | `dotnet run -- list --json` | Emit a machine-readable snapshot with port details, fallback devices and warnings. |
 | `dotnet run -- --help` | Print command syntax. |
 
@@ -81,6 +90,7 @@ dotnet run --no-build -- watch | Tee-Object -FilePath ".\usb-$(Get-Date -Format 
 | `UsbDeviceNames.cs` | Looks up Windows Plug and Play names for connected USB devices. |
 | `PortDisplay.cs` | Formats readable summaries, link speeds and connection events. |
 | `PortWatch.cs` | Polls snapshots, compares readings and handles cancellation. |
+| `PortLabels.cs` | Compares baseline and post-plug snapshots, saves the label, and looks it up by hub ID and port number. |
 
 ### Follow one USB device through the code
 
@@ -90,6 +100,7 @@ dotnet run --no-build -- watch | Tee-Object -FilePath ".\usb-$(Get-Date -Format 
 4. **Resolve names in `UsbDeviceNames.cs`.** For readable output, `Apply` matches vendor and product IDs against devices currently registered with Windows Plug and Play. It tries the friendly name, then the bus description, then the device description. If two attached units share the same IDs but report different names, the display falls back to their IDs.
 5. **Format the result in `PortDisplay.cs`.** This is where a hub ID becomes a short label such as “Hub 1”, occupied ports get individual lines, and empty ports get grouped. Both the list and watch commands use this file to turn device IDs and link information into readable text.
 6. **Track changes in `PortWatch.cs`.** The first scan establishes a baseline. After each one-second wait, the watcher matches readable ports by hub ID and port number and compares their status, device IDs and link speed. Readable mode also reports a device name when it first becomes available. If a port disappears from a scan, its next reading establishes a fresh baseline. Ctrl+C ends the polling loop.
+7. **Map a socket in `PortLabels.cs`.** The `label` command compares the empty ports in the baseline to the connected ports in the second scan. It saves a label only when one port matches. The readable list loads the labels when it prints a snapshot, and the readable watcher loads them when it starts. Their shared formatter appends the label to the logical port number.
 
 ### Project files
 

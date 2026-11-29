@@ -39,6 +39,7 @@ namespace PortMonitor
             }
 
             var display = new PortDisplay();
+            var labels = raw ? null : PortLabels.Load();
             foreach (UsbPort port in initial.Ports)
                 display.HubNumber(port.HubId);
 
@@ -67,7 +68,8 @@ namespace PortMonitor
                         }
                         else
                         {
-                            Console.WriteLine($"{time:HH:mm:ss}  Hub {display.HubNumber(port.HubId)}, port {port.PortNumber}  " +
+                            Console.WriteLine($"{time:HH:mm:ss}  Hub {display.HubNumber(port.HubId)}, port {port.PortNumber}" +
+                                PortDisplay.LabelSuffix(labels, port) + "  " +
                                 PortDisplay.DescribeChange(before, port));
                         }
                     }

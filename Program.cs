@@ -5,7 +5,7 @@ namespace PortMonitor
 {
     public static class Program
     {
-        private const string Usage = "Usage: PortMonitor list [--raw | --json] | watch [--raw]";
+        private const string Usage = "Usage: PortMonitor list [--raw | --json] | watch [--raw] | label";
 
         public static int Main(string[] args)
         {
@@ -17,9 +17,10 @@ namespace PortMonitor
 
             bool list = args.Length > 0 && args[0] == "list";
             bool watch = args.Length > 0 && args[0] == "watch";
+            bool label = args.Length == 1 && args[0] == "label";
             bool raw = args.Length == 2 && args[1] == "--raw";
             bool json = args.Length == 2 && list && args[1] == "--json";
-            if ((!watch && !list) || (args.Length > 1 && !raw && !json))
+            if ((!watch && !list && !label) || (args.Length > 1 && !raw && !json))
             {
                 Console.Error.WriteLine(Usage);
                 return 2;
@@ -36,6 +37,8 @@ namespace PortMonitor
             {
                 if (watch)
                     return PortWatch.Run(raw);
+                if (label)
+                    return PortLabels.Run();
 
                 snapshot = WindowsUsb.Scan(includeDeviceNames: !raw && !json);
             }

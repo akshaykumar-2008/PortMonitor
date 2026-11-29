@@ -23,15 +23,16 @@ namespace PortMonitor
         public static void WriteSnapshot(UsbSnapshot snapshot)
         {
             var display = new PortDisplay();
+            var labels = PortLabels.Load();
             foreach (var hub in snapshot.Ports.GroupBy(port => port.HubId))
             {
                 int connected = hub.Count(port => port.ConnectionStatusCode == Connected);
                 var empty = hub.Where(port => port.ConnectionStatusCode == Empty)
-                    .Select(port => port.PortNumber).ToArray();
+                    .Select(port => port.PortNumber + LabelSuffix(labels, port)).ToArray();
 
                 Console.WriteLine($"USB hub {display.HubNumber(hub.Key)}: {connected} connected, {empty.Length} empty");
                 foreach (UsbPort port in hub.Where(port => port.ConnectionStatusCode != Empty))
-                    Console.WriteLine($"  Port {port.PortNumber,-3} {DescribePort(port)}");
+                    Console.WriteLine($"  Port {port.PortNumber,-3}{LabelSuffix(labels, port)} {DescribePort(port)}");
                 if (empty.Length > 0)
                     Console.WriteLine("  Empty ports: " + string.Join(", ", empty));
             }
@@ -43,6 +44,12 @@ namespace PortMonitor
                 foreach (UsbDeviceIds ids in snapshot.ConnectedDevicesFallback)
                     Console.WriteLine($"  {ids.DeviceName ?? $"USB device ({ids.VendorId}:{ids.ProductId})"}");
             }
+        }
+
+        public static string LabelSuffix(PortLabels labels, UsbPort port)
+        {
+            string label = labels.Find(port);
+            return label == null ? "" : $" ({label})";
         }
 
         public static void WriteWarnings(IEnumerable<string> warnings, bool raw)
