@@ -9,11 +9,12 @@ From the project folder, build with the [.NET 10 SDK](https://dotnet.microsoft.c
 ```powershell
 dotnet build -c Release
 $app = '.\bin\Release\net10.0-windows\PortMonitor.exe'
-& $app list
-& $app watch
+& $app
 ```
 
-Launching the executable directly skips the SDK's build check. The following commands use the same PowerShell session.
+You can also double-click `PortMonitor.exe` in the Release folder. Type a number and press Enter to list ports, watch for changes, or label a socket. After a command finishes, the menu appears again. Use Ctrl+C to stop watching and return to the menu, or select `0` to exit.
+
+To skip the menu, pass a command directly, such as `& $app list` or `& $app watch`. Launching the executable directly skips the SDK's build check. The following commands use the same PowerShell session.
 
 The default list puts connected devices and problem ports first and summarizes empty ports on one line per hub. Connected devices use Windows-reported names when the vendor and product ID has an unambiguous match. Otherwise, the vendor and product ID is shown. Hub numbers simplify the display within a run. Use `--raw` to see the underlying hub and device IDs when comparing separate runs.
 

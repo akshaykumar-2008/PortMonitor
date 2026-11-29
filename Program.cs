@@ -5,9 +5,50 @@ namespace PortMonitor
 {
     public static class Program
     {
-        private const string Usage = "Usage: PortMonitor list [--raw | --json] | watch [--raw] | label";
+        private const string Usage = "Usage: PortMonitor [list [--raw | --json] | watch [--raw] | label]";
 
-        public static int Main(string[] args)
+        public static int Main(string[] args) =>
+            args.Length == 0 ? RunMenu() : RunCommand(args);
+
+        private static int RunMenu()
+        {
+            while (true)
+            {
+                Console.WriteLine("PortMonitor");
+                Console.WriteLine("1. List USB ports");
+                Console.WriteLine("2. Watch for USB changes");
+                Console.WriteLine("3. Label a USB socket");
+                Console.WriteLine("4. List USB ports (raw)");
+                Console.WriteLine("5. List USB ports (JSON)");
+                Console.WriteLine("6. Watch for USB changes (raw)");
+                Console.WriteLine("0. Exit");
+                Console.Write("Choose an option: ");
+
+                string choice = Console.ReadLine()?.Trim();
+                if (choice == null || choice == "0")
+                    return 0;
+
+                string[] command = choice switch
+                {
+                    "1" => new[] { "list" },
+                    "2" => new[] { "watch" },
+                    "3" => new[] { "label" },
+                    "4" => new[] { "list", "--raw" },
+                    "5" => new[] { "list", "--json" },
+                    "6" => new[] { "watch", "--raw" },
+                    _ => null
+                };
+
+                Console.WriteLine();
+                if (command == null)
+                    Console.WriteLine("Enter a number from 0 to 6.");
+                else
+                    RunCommand(command);
+                Console.WriteLine();
+            }
+        }
+
+        private static int RunCommand(string[] args)
         {
             if (args.Length == 1 && (args[0] == "--help" || args[0] == "-h"))
             {
