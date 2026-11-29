@@ -59,7 +59,10 @@ namespace PortMonitor
             "Hub nested too deeply", "Legacy hub", "Enumerating", "Resetting"
         };
 
-        public static UsbSnapshot Scan(bool includeDeviceNames = false)
+        public static UsbSnapshot Scan(bool includeDeviceNames = false) =>
+            Scan(includeDeviceNames, includeAllProtocolFlags: true);
+
+        internal static UsbSnapshot Scan(bool includeDeviceNames, bool includeAllProtocolFlags)
         {
             var snapshot = new UsbSnapshot();
             foreach (string path in GetInterfacePaths(HubInterface))
@@ -89,7 +92,7 @@ namespace PortMonitor
 
                     int portCount = node[6]; // bNumberOfPorts
                     for (int port = 1; port <= portCount; port++)
-                        snapshot.Ports.Add(ReadPort(hub, hubId, port));
+                        snapshot.Ports.Add(ReadPort(hub, hubId, port, includeAllProtocolFlags));
                 }
             }
             if (!snapshot.HasPortData)
@@ -120,7 +123,7 @@ namespace PortMonitor
             return snapshot;
         }
 
-        private static UsbPort ReadPort(SafeFileHandle hub, string hubId, int portNumber)
+        private static UsbPort ReadPort(SafeFileHandle hub, string hubId, int portNumber, bool includeAllProtocolFlags)
         {
             var port = new UsbPort { HubId = hubId, PortNumber = portNumber, Status = "Unavailable" };
             // Packed EX header (35 bytes) plus space for up to 30 endpoint pipe entries.
@@ -137,6 +140,9 @@ namespace PortMonitor
             uint status = BitConverter.ToUInt32(connection, 31);
             port.ConnectionStatusCode = status;
             port.Status = status < ConnectionStates.Length ? ConnectionStates[status] : "Unknown status";
+
+            if (status != 1 && !includeAllProtocolFlags)
+                return port;
 
             var extended = new byte[16];
             extended[0] = (byte)portNumber;

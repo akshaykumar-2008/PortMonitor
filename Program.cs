@@ -40,7 +40,7 @@ namespace PortMonitor
                 if (label)
                     return PortLabels.Run();
 
-                snapshot = WindowsUsb.Scan(includeDeviceNames: !raw && !json);
+                snapshot = WindowsUsb.Scan(includeDeviceNames: !raw && !json, includeAllProtocolFlags: json);
             }
             catch (InvalidOperationException error)
             {

@@ -18,7 +18,8 @@ namespace PortMonitor
             Console.CancelKeyPress += cancel;
             try
             {
-                return Run(() => WindowsUsb.Scan(includeDeviceNames: !raw), TimeSpan.FromSeconds(1), stop.Token, raw);
+                return Run(() => WindowsUsb.Scan(includeDeviceNames: !raw, includeAllProtocolFlags: false),
+                    TimeSpan.FromSeconds(1), stop.Token, raw);
             }
             finally
             {

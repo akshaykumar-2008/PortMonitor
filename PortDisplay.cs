@@ -23,7 +23,7 @@ namespace PortMonitor
         public static void WriteSnapshot(UsbSnapshot snapshot)
         {
             var display = new PortDisplay();
-            var labels = PortLabels.Load();
+            var labels = snapshot.Ports.Count > 0 ? PortLabels.Load() : null;
             foreach (var hub in snapshot.Ports.GroupBy(port => port.HubId))
             {
                 int connected = hub.Count(port => port.ConnectionStatusCode == Connected);

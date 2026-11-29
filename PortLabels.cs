@@ -55,7 +55,7 @@ namespace PortMonitor
             }
         }
 
-        public static int Run() => Run(() => WindowsUsb.Scan(), DefaultPath);
+        public static int Run() => Run(() => WindowsUsb.Scan(includeDeviceNames: false, includeAllProtocolFlags: false), DefaultPath);
 
         internal static int Run(Func<UsbSnapshot> scan, string path)
         {
