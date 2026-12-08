@@ -10,6 +10,8 @@ namespace PortMonitor
 {
     internal static class PortWatch
     {
+        internal const string HistoryHeader = "Timestamp,Hub ID,Port,Socket label,Device name,Vendor ID,Product ID,Event";
+
         public static int Run(bool raw, bool save = false)
         {
             using var stop = new CancellationTokenSource();
@@ -61,7 +63,7 @@ namespace PortMonitor
                 new StreamWriter(historyFile, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)) { AutoFlush = true };
             if (history != null)
             {
-                history.WriteLine("Timestamp,Hub ID,Port,Socket label,Device name,Vendor ID,Product ID,Event");
+                history.WriteLine(HistoryHeader);
                 Console.WriteLine($"Saving USB events to {historyFile.Name}");
             }
 
@@ -80,7 +82,7 @@ namespace PortMonitor
                 {
                     UsbPort port = entry.Value;
                     if (previous.TryGetValue(entry.Key, out UsbPort before) &&
-                        (Changed(before, port) || (!raw && before.DeviceName == null && port.DeviceName != null)))
+                        Changed(before, port, includeNames: !raw))
                     {
                         DateTimeOffset time = snapshot.CapturedAtUtc.ToLocalTime();
                         if (raw)
@@ -93,22 +95,7 @@ namespace PortMonitor
                             string description = PortDisplay.DescribeChange(before, port);
                             Console.WriteLine($"{time:HH:mm:ss}  Hub {display.HubNumber(port.HubId)}, port {port.PortNumber}" +
                                 PortDisplay.LabelSuffix(labels, port) + "  " + description);
-                            if (history != null)
-                            {
-                                // Disconnects still need the identity from the last connected reading.
-                                UsbPort device = port.ConnectionStatusCode == 1 ? port : before;
-                                history.WriteLine(string.Join(",", new[]
-                                {
-                                    time.ToString("O", CultureInfo.InvariantCulture),
-                                    port.HubId,
-                                    port.PortNumber.ToString(CultureInfo.InvariantCulture),
-                                    CsvText(labels.Find(port)),
-                                    CsvText(device.DeviceName),
-                                    device.VendorId,
-                                    device.ProductId,
-                                    CsvText(description)
-                                }));
-                            }
+                            history?.WriteLine(FormatHistoryRow(time, before, port, labels.Find(port), description));
                         }
                     }
                 }
@@ -126,7 +113,24 @@ namespace PortMonitor
             return new FileStream(Path.Combine(directory, filename), FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         }
 
-        private static string CsvText(string value)
+        internal static string FormatHistoryRow(DateTimeOffset time, UsbPort before, UsbPort port, string label, string description)
+        {
+            // Disconnects still need the identity from the last connected reading.
+            UsbPort device = port.ConnectionStatusCode == 1 ? port : before;
+            return string.Join(",", new[]
+            {
+                time.ToString("O", CultureInfo.InvariantCulture),
+                port.HubId,
+                port.PortNumber.ToString(CultureInfo.InvariantCulture),
+                CsvText(label),
+                CsvText(device.DeviceName),
+                device.VendorId,
+                device.ProductId,
+                CsvText(description)
+            });
+        }
+
+        internal static string CsvText(string value)
         {
             value ??= "";
             string trimmed = value.TrimStart();
@@ -136,7 +140,7 @@ namespace PortMonitor
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
-        private static Dictionary<(string HubId, int PortNumber), UsbPort> ReadablePorts(UsbSnapshot snapshot)
+        internal static Dictionary<(string HubId, int PortNumber), UsbPort> ReadablePorts(UsbSnapshot snapshot)
         {
             var ports = new Dictionary<(string HubId, int PortNumber), UsbPort>();
             foreach (UsbPort port in snapshot.Ports)
@@ -147,11 +151,12 @@ namespace PortMonitor
             return ports;
         }
 
-        private static bool Changed(UsbPort before, UsbPort after)
+        internal static bool Changed(UsbPort before, UsbPort after, bool includeNames)
         {
             return before.ConnectionStatusCode != after.ConnectionStatusCode ||
                 before.VendorId != after.VendorId || before.ProductId != after.ProductId ||
-                before.LinkSpeed != after.LinkSpeed;
+                before.LinkSpeed != after.LinkSpeed ||
+                (includeNames && before.DeviceName == null && after.DeviceName != null);
         }
 
         private static string Describe(UsbPort port)

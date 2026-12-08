@@ -5,8 +5,9 @@ namespace PortMonitor
 {
     public static class Program
     {
-        private const string Usage = "Usage: PortMonitor [list [--raw | --json] | watch [--raw | --save] | label | read-test [file]]";
+        private const string Usage = "Usage: PortMonitor [list [--raw | --json] | watch [--raw | --save] | label | read-test [file] | ui | audio-check]";
 
+        [STAThread]
         public static int Main(string[] args) =>
             args.Length == 0 ? RunMenu() : RunCommand(args);
 
@@ -14,16 +15,26 @@ namespace PortMonitor
         {
             while (true)
             {
-                Console.WriteLine("PortMonitor");
-                Console.WriteLine("1. List USB ports");
-                Console.WriteLine("2. Watch for USB changes");
-                Console.WriteLine("3. Label a USB socket");
-                Console.WriteLine("4. List USB ports (raw)");
-                Console.WriteLine("5. List USB ports (JSON)");
-                Console.WriteLine("6. Watch for USB changes (raw)");
-                Console.WriteLine("7. Test USB storage read speed");
-                Console.WriteLine("8. Watch and save USB events");
-                Console.WriteLine("0. Exit");
+                Console.WriteLine("""
+                    PortMonitor
+
+                    USB ports
+                      1. List ports
+                      2. Watch changes
+                      3. Label a socket
+                      8. Watch and save to CSV
+
+                    Technical output
+                      4. List ports (raw)
+                      5. List ports (JSON)
+                      6. Watch changes (raw)
+
+                    Tools
+                      7. Test storage read speed
+                      9. Open desktop dashboard
+
+                      0. Exit
+                    """);
                 Console.Write("Choose an option: ");
 
                 string choice = Console.ReadLine()?.Trim();
@@ -40,12 +51,13 @@ namespace PortMonitor
                     "6" => new[] { "watch", "--raw" },
                     "7" => new[] { "read-test" },
                     "8" => new[] { "watch", "--save" },
+                    "9" => new[] { "ui" },
                     _ => null
                 };
 
                 Console.WriteLine();
                 if (command == null)
-                    Console.WriteLine("Enter a number from 0 to 8.");
+                    Console.WriteLine("Enter a number from 0 to 9.");
                 else
                     RunCommand(command);
                 Console.WriteLine();
@@ -66,10 +78,12 @@ namespace PortMonitor
             bool list = args.Length > 0 && args[0] == "list";
             bool watch = args.Length > 0 && args[0] == "watch";
             bool label = args.Length == 1 && args[0] == "label";
+            bool ui = args.Length == 1 && args[0] == "ui";
+            bool audioCheck = args.Length == 1 && args[0] == "audio-check";
             bool raw = args.Length == 2 && args[1] == "--raw";
             bool json = args.Length == 2 && list && args[1] == "--json";
             bool save = args.Length == 2 && watch && args[1] == "--save";
-            if ((!watch && !list && !label) || (args.Length > 1 && !raw && !json && !save))
+            if ((!watch && !list && !label && !ui && !audioCheck) || (args.Length > 1 && !raw && !json && !save))
             {
                 Console.Error.WriteLine(Usage);
                 return 2;
@@ -84,6 +98,15 @@ namespace PortMonitor
             UsbSnapshot snapshot;
             try
             {
+                if (audioCheck)
+                    return AudioCheck.Run();
+                if (ui)
+                {
+                    System.Windows.Forms.Application.EnableVisualStyles();
+                    using var dashboard = new PortDashboard();
+                    System.Windows.Forms.Application.Run(dashboard);
+                    return 0;
+                }
                 if (watch)
                     return PortWatch.Run(raw, save);
                 if (label)

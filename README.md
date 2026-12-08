@@ -22,6 +22,43 @@ Link speeds describe the connection mode and are separate from file transfer rat
 
 If Windows denies hub access, the CLI reports the error and shows connected device IDs where possible. This fallback has no socket or speed information. Exit code 1 means no hub port data could be read.
 
+## Open the desktop dashboard
+
+Choose option `9` in the menu or run `& $app ui`. The Windows dashboard shows USB port status, socket labels, device names, link speeds and recent connection events. It refreshes every second. Uncheck **Live updates** to pause polling. **Refresh** still takes a snapshot while paused.
+
+Use **Dark mode** in the toolbar to switch the dashboard and transfer-speed windows between light and dark. PortMonitor saves your choice for the next launch.
+
+The dashboard also watches the 3.5 mm playback jack when the audio driver reports presence detection. After a USB or audio event appears, choose **Save log** and pick where to save the CSV. It exports the latest 200 dashboard events in chronological order. Audio rows identify the jack in the socket label column. Use `watch --save` to record a full USB session continuously.
+
+### Live transfer speed
+
+Use the speed unit selector in the storage, tethering, or tethering diagnostics window. **MB/s** displays MiB/s (1,048,576 bytes per second). **mbps** displays decimal megabits per second. The diagnostics chart and CSV use the selected unit.
+
+In the dashboard, open **Transfer speed → Storage drive** and select the letter of your USB drive. The window updates read and write rates about once a second using Windows logical disk counters. Copy a file to or from the drive to see the rates change. These counters cover all processes using the selected drive and can be affected by caching.
+
+For USB tethering, turn it on on your phone, open **Transfer speed → USB tethering**, and select the adapter Windows added for the phone. It may appear as Ethernet with a description such as Remote NDIS. The window estimates download and upload rates from bytes received and sent on that adapter between samples. File transfers to a phone in Explorer, audio, and other USB activity are outside those counters.
+
+Open **Transfer speed → Tethering diagnostics** to compare adapter throughput and USB connection changes. Select the phone's USB port and Windows adapter, then choose **Start**. The chart shows up to three minutes and marks the port's observed connections in green and disconnects in red. **Export CSV** saves all readings from the current session. Blank rates indicate unavailable readings or a new baseline. Zero traffic alone does not confirm an internet outage.
+
+#### How incident detection works
+
+1. **USB and adapter state.** About once a second, PortMonitor reads the selected hub and port from Windows and checks whether the selected network adapter is up. It also calculates throughput from the difference between the adapter's byte counters in consecutive samples.
+2. **Internet reachability.** About every four seconds, while the adapter is up and the USB port is not known to be empty, PortMonitor attempts TCP connections to `1.1.1.1:443` and `8.8.8.8:443`. It binds both sockets to the selected adapter's IPv4 address and sets the Windows outgoing interface index with `IP_UNICAST_IF`. If the binding fails or the adapter has no usable IPv4 address, the check is unavailable. The app sends no DNS query, HTTP request, or file data.
+3. **Incident and recovery.** An empty USB port or a down adapter is recorded as soon as it is observed. If both TCP targets fail twice in a row, PortMonitor records a reachability incident. The summary retains the first observed evidence and marks recovery when USB and the adapter are up and a fresh TCP check succeeds.
+
+| Evidence | Interpretation |
+| --- | --- |
+| The selected USB port reports empty | Windows observed an empty port. Check the cable, socket, and phone connection. |
+| USB reports connected and the adapter is down | The tethering interface is unavailable while the phone still appears on USB. |
+| USB and adapter are up and both TCP targets repeatedly fail | The selected adapter could not reach those targets. The result cannot distinguish carrier trouble, a firewall, or other upstream problems. |
+| TCP checks succeed while the rate is near zero | The adapter reached at least one target during the check. The connection may be idle. |
+
+The CSV adds adapter state, TCP check results, and incident start or recovery events alongside the USB and speed readings. A blank TCP check means none ran for that sample. The timestamp and duration describe what PortMonitor observed at its sampling interval. When the relevant USB reading is missing, the report marks the incident inconclusive. TCP reachability alone does not test DNS, websites, or every internet service.
+
+## Check headphone jack detection
+
+Run `& $app audio-check` with wired headphones unplugged and again with them plugged in. Compare the same endpoint ID or 3.5 mm jack in both outputs. The command checks both the Windows playback endpoint state and the jack information that the audio driver exposes.
+
 ## Watch for changes
 
 `watch` takes an initial snapshot and prints timestamped changes as it polls the USB ports every second. A device that appears before Windows reports its ID is shown as `Detecting device...`. Use `watch --raw` to see each reported status and link speed directly. Short changes between polls and changes during a read gap can be missed. Press Ctrl+C to stop.
@@ -65,6 +102,7 @@ During long reads, the progress line shows the percent read, average speed so fa
 | `& $app read-test [file]` | Measure sequential read speed. Prompts for a path if omitted. |
 | `& $app list --json` | Emit a machine-readable snapshot with port details, fallback devices and warnings. |
 | `& $app --help` | Print command syntax. |
+| `& $app ui` | Open the Windows dashboard. |
 
 To view and save events at the same time in PowerShell, run:
 
